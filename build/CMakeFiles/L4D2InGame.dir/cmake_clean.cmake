@@ -1,0 +1,43 @@
+file(REMOVE_RECURSE
+  "CMakeFiles/L4D2InGame.dir/src/arctic_dx9.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/src/arctic_dx9.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/src/arctic_exports.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/src/arctic_exports.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/src/arctic_menu.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/src/arctic_menu.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/src/dllmain.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/src/dllmain.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/src/game_adapter.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/src/game_adapter.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/src/source_bridge.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/src/source_bridge.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/src/trainer_state.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/src/trainer_state.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/backends/imgui_impl_dx9.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/backends/imgui_impl_dx9.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/backends/imgui_impl_win32.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/backends/imgui_impl_win32.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/imgui.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/imgui.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/imgui_draw.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/imgui_draw.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/imgui_tables.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/imgui_tables.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/imgui_widgets.cpp.o"
+  "CMakeFiles/L4D2InGame.dir/third_party/imgui/imgui_widgets.cpp.o.d"
+  "CMakeFiles/L4D2InGame.dir/third_party/minihook/src/buffer.c.o"
+  "CMakeFiles/L4D2InGame.dir/third_party/minihook/src/buffer.c.o.d"
+  "CMakeFiles/L4D2InGame.dir/third_party/minihook/src/hde/hde64.c.o"
+  "CMakeFiles/L4D2InGame.dir/third_party/minihook/src/hde/hde64.c.o.d"
+  "CMakeFiles/L4D2InGame.dir/third_party/minihook/src/hook.c.o"
+  "CMakeFiles/L4D2InGame.dir/third_party/minihook/src/hook.c.o.d"
+  "CMakeFiles/L4D2InGame.dir/third_party/minihook/src/trampoline.c.o"
+  "CMakeFiles/L4D2InGame.dir/third_party/minihook/src/trampoline.c.o.d"
+  "L4D2InGame.dylib"
+  "L4D2InGame.pdb"
+)
+
+# Per-language clean rules from dependency scanning.
+foreach(lang C CXX)
+  include(CMakeFiles/L4D2InGame.dir/cmake_clean_${lang}.cmake OPTIONAL)
+endforeach()

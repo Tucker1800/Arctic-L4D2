@@ -1,0 +1,3 @@
+/opt/homebrew/bin/cmake -E rm -f CMakeFiles/L4D2InGame.dir/objects.a
+/opt/homebrew/bin/i686-w64-mingw32-ar qc CMakeFiles/L4D2InGame.dir/objects.a @CMakeFiles/L4D2InGame.dir/objects1.rsp
+/opt/homebrew/bin/i686-w64-mingw32-g++ -O3 -DNDEBUG -shared -o L4D2InGame.dll -Wl,--out-implib,libL4D2InGame.dll.a -Wl,--major-image-version,0,--minor-image-version,0 -Wl,--whole-archive CMakeFiles/L4D2InGame.dir/objects.a -Wl,--no-whole-archive @CMakeFiles/L4D2InGame.dir/linkLibs.rsp

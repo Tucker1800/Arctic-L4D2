@@ -1,0 +1,1 @@
+-I"/Users/tom/Documents/GitHub/Arctic-L4D/src" -I"/Users/tom/Documents/GitHub/Arctic-L4D/src/ui" -I"/Users/tom/Documents/GitHub/Arctic-L4D/third_party/imgui" -I"/Users/tom/Documents/GitHub/Arctic-L4D/third_party/imgui/backends" -I"/Users/tom/Documents/GitHub/Arctic-L4D/third_party/minihook/include" -I"/Users/tom/Documents/GitHub/Arctic-L4D/third_party/minihook/src"
