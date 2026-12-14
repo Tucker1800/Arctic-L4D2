@@ -288,7 +288,7 @@ inline bool UnhookAction() {
     return pressed;
 }
 
-inline bool DropdownButton(const char* id, const char* label, float width, float scale) {
+inline bool DropdownButton(const char* id, const char* label, float width, float scale, bool opensUp = false) {
     scale = arctic_controls::scale;
     ImGui::PushFont(ImGui::GetFont(), arctic_controls::LabelSize * scale);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, appearance::Round(7) * scale);
@@ -299,8 +299,16 @@ inline bool DropdownButton(const char* id, const char* label, float width, float
     const std::string text = std::string(label) + "###" + id;
     const bool pressed = Button(text.c_str(), ImVec2(width, DropdownHeight()));
     const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
-    DrawChevron({max.x - 12.f * scale, (min.y + max.y) * .5f}, true,
-                ImGui::GetColorU32(arctic_theme::Muted()));
+    const ImVec2 chevron{max.x - 12.f * scale, (min.y + max.y) * .5f};
+    const auto ink = ImGui::GetColorU32(arctic_theme::Muted());
+    if (opensUp) {
+        const ImVec2 points[] = {{chevron.x - 4.f * scale, chevron.y + 2.5f * scale},
+                                 {chevron.x, chevron.y - 2.5f * scale},
+                                 {chevron.x + 4.f * scale, chevron.y + 2.5f * scale}};
+        ImGui::GetWindowDrawList()->AddPolyline(points, 3, ink, 0, 1.25f * scale);
+    } else {
+        DrawChevron(chevron, true, ink);
+    }
     ImGui::PopStyleColor(3);
     ImGui::PopStyleVar(2);
     ImGui::PopFont();
