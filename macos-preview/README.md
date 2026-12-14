@@ -23,3 +23,7 @@ Use **F1** to show or hide the menu. The screen-space watermark stays visible wh
 Pass `--settings` to open directly to the Settings page. Profiles include appearance controls. Overwriting a profile keeps its prior save as a session backup.
 
 Drag a group heading to move the group to the opposite column or stack it above or below the other group. Layouts are independent per page and last for the current session. Load saved profiles from Settings.
+
+The header search finds controls across pages. Select a result to open its page.
+
+**Select config** in the footer opens above the button, like the CS2 menu. Choose a profile to load it without leaving the current page, or use the popup to save or reset the current preview settings.
