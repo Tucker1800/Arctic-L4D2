@@ -1,164 +1,216 @@
 #import <Cocoa/Cocoa.h>
 #import <Metal/Metal.h>
-#import <QuartzCore/CAMetalLayer.h>
-
-#define GLFW_INCLUDE_NONE
-#define GLFW_EXPOSE_NATIVE_COCOA
-#include <GLFW/glfw3.h>
-#include <GLFW/glfw3native.h>
+#import <MetalKit/MetalKit.h>
 
 #include "imgui.h"
-#include "imgui_impl_glfw.h"
 #include "imgui_impl_metal.h"
+#include "imgui_impl_osx.h"
 #include "menu.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
-namespace {
-int Run(GLFWwindow* window, bool smokeTest, bool startInSettings)
+@interface ArcticPreview : NSObject <NSApplicationDelegate, MTKViewDelegate>
+- (instancetype)initWithSmokeTest:(BOOL)smokeTest settings:(BOOL)settings config:(BOOL)config;
+@end
+
+@implementation ArcticPreview {
+    NSWindow* _window;
+    MTKView* _view;
+    id<MTLCommandQueue> _queue;
+    BOOL _smokeTest;
+    BOOL _startInSettings;
+    BOOL _startInConfig;
+    BOOL _platformReady;
+    BOOL _rendererReady;
+    int _frames;
+}
+
+- (instancetype)initWithSmokeTest:(BOOL)smokeTest settings:(BOOL)settings config:(BOOL)config
+{
+    self = [super init];
+    if (self)
+    {
+        _smokeTest = smokeTest;
+        _startInSettings = settings;
+        _startInConfig = config;
+    }
+    return self;
+}
+
+- (void)shutDownRenderer
+{
+    _view.paused = YES;
+    _view.delegate = nil;
+    id<MTLCommandBuffer> last = [_queue commandBuffer];
+    [last commit];
+    [last waitUntilCompleted];
+
+    if (_rendererReady)
+        ImGui_ImplMetal_Shutdown();
+    if (_platformReady)
+        ImGui_ImplOSX_Shutdown();
+    if (ImGui::GetCurrentContext())
+        ImGui::DestroyContext();
+}
+
+- (void)finishSmokeTest:(BOOL)passed
+{
+    [self shutDownRenderer];
+    if (passed)
+        std::printf("Native Cocoa/MetalKit preview rendered %d frames.\n", _frames);
+    else
+        std::fputs("Native Cocoa/MetalKit preview did not complete its render check.\n", stderr);
+    std::exit(passed ? EXIT_SUCCESS : EXIT_FAILURE);
+}
+
+- (void)applicationDidFinishLaunching:(NSNotification*)notification
 {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    id<MTLCommandQueue> queue = [device newCommandQueue];
-    if (!queue)
+    _queue = [device newCommandQueue];
+    if (!_queue)
     {
         std::fputs("Metal device or command queue unavailable.\n", stderr);
-        return 1;
+        std::exit(EXIT_FAILURE);
     }
 
-    NSWindow* nativeWindow = glfwGetCocoaWindow(window);
-    NSView* view = nativeWindow.contentView;
-    CAMetalLayer* layer = [CAMetalLayer layer];
-    layer.device = device;
-    layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
-    view.layer = layer;
-    view.wantsLayer = YES;
-    MTLRenderPassDescriptor* pass = [MTLRenderPassDescriptor renderPassDescriptor];
-    pass.colorAttachments[0].loadAction = MTLLoadActionClear;
-    pass.colorAttachments[0].storeAction = MTLStoreActionStore;
-    pass.colorAttachments[0].clearColor = MTLClearColorMake(0.031, 0.043, 0.067, 1.0);
+    const NSRect frame = NSMakeRect(0, 0, 1280, 820);
+    _view = [[MTKView alloc] initWithFrame:frame device:device];
+    _view.colorPixelFormat = MTLPixelFormatBGRA8Unorm;
+    _view.clearColor = MTLClearColorMake(.055, .055, .065, 1);
+    _view.preferredFramesPerSecond = 60;
+    _view.paused = YES;
+
+    _window = [[NSWindow alloc] initWithContentRect:frame
+        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                  NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+        backing:NSBackingStoreBuffered defer:NO];
+    _window.title = @"Arctic Internal";
+    _window.contentMinSize = NSMakeSize(760, 500);
+    _window.contentView = _view;
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGui::GetIO().IniFilename = nullptr;
-    ImGui::GetIO().LogFilename = nullptr;
-    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    preview::ApplyTheme();
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.LogFilename = nullptr;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    NSBundle* bundle = NSBundle.mainBundle;
+    NSString* regular = [bundle pathForResource:@"Ubuntu-Regular" ofType:@"ttf" inDirectory:@"fonts"];
+    NSString* bold = [bundle pathForResource:@"Ubuntu-Bold" ofType:@"ttf" inDirectory:@"fonts"];
+    preview::ApplyTheme(regular.fileSystemRepresentation, bold.fileSystemRepresentation);
 
-    const bool platformReady = ImGui_ImplGlfw_InitForOther(window, true);
-    const bool rendererReady = platformReady && ImGui_ImplMetal_Init(device);
-    int result = rendererReady ? 0 : 1;
-    if (!rendererReady)
-        std::fputs("Dear ImGui backend initialization failed.\n", stderr);
-
-    const double deadline = glfwGetTime() + 5.0;
-    bool validatedFrame = false;
-    while (rendererReady && !glfwWindowShouldClose(window))
+    _platformReady = ImGui_ImplOSX_Init(_view);
+    _rendererReady = _platformReady && ImGui_ImplMetal_Init(device);
+    if (!_rendererReady)
     {
-        @autoreleasepool
+        std::fputs("Dear ImGui backend initialization failed.\n", stderr);
+        [self shutDownRenderer];
+        std::exit(EXIT_FAILURE);
+    }
+
+    _view.delegate = self;
+    [_window center];
+    [_window makeKeyAndOrderFront:nil];
+    [_window makeFirstResponder:_view];
+    [NSApp activateIgnoringOtherApps:YES];
+    _view.paused = NO;
+
+    if (_smokeTest)
+    {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC),
+                       dispatch_get_main_queue(), ^{
+            [self finishSmokeTest:NO];
+        });
+    }
+}
+
+- (void)mtkView:(MTKView*)view drawableSizeWillChange:(CGSize)size
+{
+}
+
+- (void)drawInMTKView:(MTKView*)view
+{
+    @autoreleasepool
+    {
+        MTLRenderPassDescriptor* pass = view.currentRenderPassDescriptor;
+        id<CAMetalDrawable> drawable = view.currentDrawable;
+        if (!pass || !drawable)
+            return;
+
+        id<MTLCommandBuffer> buffer = [_queue commandBuffer];
+        id<MTLRenderCommandEncoder> encoder = [buffer renderCommandEncoderWithDescriptor:pass];
+        if (!encoder)
+            return;
+
+        ImGui_ImplMetal_NewFrame(pass);
+        ImGui_ImplOSX_NewFrame(view);
+        ImGui::NewFrame();
+        preview::DrawMenu(_startInSettings, _startInConfig);
+        ImGui::Render();
+
+        ImDrawData* draw = ImGui::GetDrawData();
+        ImGui_ImplMetal_RenderDrawData(draw, buffer, encoder);
+        [encoder endEncoding];
+        [buffer presentDrawable:drawable];
+        [buffer commit];
+
+        if (_smokeTest && ++_frames == 8)
         {
-            if (smokeTest && glfwGetTime() >= deadline)
-                break;
-            glfwPollEvents();
-
-            int width, height;
-            glfwGetFramebufferSize(window, &width, &height);
-            if (width <= 0 || height <= 0)
-            {
-                glfwWaitEventsTimeout(0.05);
-                continue;
-            }
-
-            layer.drawableSize = CGSizeMake(width, height);
-            id<CAMetalDrawable> drawable = [layer nextDrawable];
-            if (!drawable)
-            {
-                glfwWaitEventsTimeout(0.05);
-                continue;
-            }
-
-            pass.colorAttachments[0].texture = drawable.texture;
-            ImGui_ImplMetal_NewFrame(pass);
-            ImGui_ImplGlfw_NewFrame();
-            ImGui::NewFrame();
-            preview::DrawMenu(startInSettings);
-            ImGui::Render();
-
-            id<MTLCommandBuffer> command = [queue commandBuffer];
-            id<MTLRenderCommandEncoder> encoder = [command renderCommandEncoderWithDescriptor:pass];
-            if (!encoder)
-            {
-                std::fputs("Could not create a Metal render encoder.\n", stderr);
-                result = 1;
-                break;
-            }
-            ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), command, encoder);
-            [encoder endEncoding];
-            [command presentDrawable:drawable];
-            [command commit];
-
-            if (smokeTest)
-            {
-                [command waitUntilCompleted];
-                validatedFrame = command.status == MTLCommandBufferStatusCompleted &&
-                                 ImGui::GetDrawData()->TotalVtxCount > 0;
-                break;
-            }
+            [buffer waitUntilCompleted];
+            [self finishSmokeTest:(buffer.status == MTLCommandBufferStatusCompleted && draw->TotalVtxCount > 0)];
         }
     }
+}
 
-    if (smokeTest && rendererReady)
-    {
-        std::fputs(validatedFrame ? "Metal preview frame rendered.\n"
-                                  : "Metal preview frame did not render.\n",
-                   validatedFrame ? stdout : stderr);
-        if (!validatedFrame)
-            result = 1;
-    }
-    if (rendererReady)
-        ImGui_ImplMetal_Shutdown();
-    if (platformReady)
-        ImGui_ImplGlfw_Shutdown();
-    ImGui::DestroyContext();
-    return result;
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)application
+{
+    return YES;
 }
+
+- (void)applicationWillTerminate:(NSNotification*)notification
+{
+    [self shutDownRenderer];
 }
+
+@end
 
 int main(int argc, char** argv)
 {
     @autoreleasepool
     {
-        bool smokeTest = false;
-        bool startInSettings = false;
+        BOOL smokeTest = NO;
+        BOOL startInSettings = NO;
+        BOOL startInConfig = NO;
         for (int i = 1; i < argc; ++i)
         {
             if (std::strcmp(argv[i], "--smoke-test") == 0)
-                smokeTest = true;
+                smokeTest = YES;
             else if (std::strcmp(argv[i], "--settings") == 0)
-                startInSettings = true;
+                startInSettings = YES;
+            else if (std::strcmp(argv[i], "--config") == 0)
+                startInConfig = YES;
             else
             {
-                std::fputs("Usage: arctic-l4d-preview [--smoke-test] [--settings]\n", stderr);
-                return 2;
+                std::fputs("Usage: arctic-l4d-preview [--smoke-test] [--settings|--config]\n", stderr);
+                return EXIT_FAILURE;
             }
         }
 
-        glfwSetErrorCallback([](int code, const char* message) {
-            std::fprintf(stderr, "GLFW error %d: %s\n", code, message);
-        });
-        if (!glfwInit())
-            return 1;
+        [NSApplication sharedApplication];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+        NSMenu* menuBar = [[NSMenu alloc] init];
+        NSMenuItem* appItem = [[NSMenuItem alloc] init];
+        [menuBar addItem:appItem];
+        NSMenu* appMenu = [[NSMenu alloc] initWithTitle:@"Arctic Internal"];
+        [appMenu addItemWithTitle:@"Quit Arctic Internal" action:@selector(terminate:) keyEquivalent:@"q"];
+        appItem.submenu = appMenu;
+        NSApp.mainMenu = menuBar;
 
-        glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-        GLFWwindow* window = glfwCreateWindow(1170, 730, "Arctic Internal", nullptr, nullptr);
-        int result = 1;
-        if (window)
-        {
-            glfwSetWindowSizeLimits(window, 760, 500, GLFW_DONT_CARE, GLFW_DONT_CARE);
-            result = Run(window, smokeTest, startInSettings);
-            glfwDestroyWindow(window);
-        }
-        glfwTerminate();
-        return result;
+        ArcticPreview* delegate = [[ArcticPreview alloc] initWithSmokeTest:smokeTest settings:startInSettings config:startInConfig];
+        NSApp.delegate = delegate;
+        [NSApp run];
+        return EXIT_SUCCESS;
     }
 }

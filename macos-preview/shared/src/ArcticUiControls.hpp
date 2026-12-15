@@ -1,5 +1,7 @@
 #pragma once
 #include "imgui.h"
+#include "Typography.hpp"
+#include "PresentationTheme.hpp"
 #include "MenuTheme.hpp"
 #include "ControlMetrics.hpp"
 #include <algorithm>
@@ -13,6 +15,74 @@
 
 namespace arctic_ui {
 inline bool animationsEnabled = false;
+inline void PanelHeading(ImDrawList* draw, ImVec2 at, float width, const char* title, float scale) {
+    const float height=arctic_presentation::HeadingSize*scale;
+    draw->AddRectFilled(at,{at.x+arctic_presentation::AccentWidth*scale,at.y+19.f*scale},
+                        ImGui::GetColorU32(arctic_theme::Accent()));
+    draw->PushClipRect(at,{at.x+width,at.y+27.f*scale},true);
+    Text(draw,headingFont?headingFont:ImGui::GetFont(),height,{at.x+11.f*scale,at.y},
+         ImGui::GetColorU32(arctic_theme::Text()),title);
+    draw->PopClipRect();
+    draw->AddLine({at.x,at.y+26.f*scale},{at.x+width,at.y+26.f*scale},
+                  ImGui::GetColorU32(arctic_theme::Rgb(arctic_presentation::Divider)),scale);
+}
+// Shared profile popup row: fixed geometry and vertically centred label.
+inline constexpr float ProfileRowUnits = 28.f;
+inline void ProfileRowDots(ImDrawList* draw, ImVec2 at, float width, float scale, ImU32 ink) {
+    const float cx = at.x+width-14.f*scale;
+    const float cy = at.y+ProfileRowUnits*scale*.5f;
+    for (int i=-1;i<=1;++i)
+        draw->AddCircleFilled({cx+i*4.f*scale,cy},1.25f*scale,ink,12);
+}
+inline bool ProfileMenuRow(const char* id, const char* label, bool selected, float scale,
+                           bool accentSwatch = false, bool* accentPressed = nullptr) {
+    const float h = ProfileRowUnits*scale;
+    const float w = std::max(1.f,ImGui::GetContentRegionAvail().x);
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    auto* draw = ImGui::GetWindowDrawList();
+    ImGui::PushID(id);
+    const float swatchWidth = accentSwatch ? h : 0.f;
+    const float mainWidth = std::max(1.f,w-swatchWidth-h);
+    // Label, ellipsis, then optional independent colour swatch.
+    const bool mainPressed = ImGui::InvisibleButton("##label",{mainWidth,h},ImGuiButtonFlags_EnableNav);
+    bool hovered = ImGui::IsItemHovered();
+    bool swatchHovered = false;
+    if (accentPressed) *accentPressed = false;
+    ImGui::SameLine(0.f,0.f);
+    const bool dotsPressed = ImGui::InvisibleButton("##more",{h,h},ImGuiButtonFlags_EnableNav);
+    hovered = hovered || ImGui::IsItemHovered();
+    if (accentSwatch) {
+        ImGui::SameLine(0.f,0.f);
+        const bool pressed = ImGui::InvisibleButton("##swatch",{h,h},ImGuiButtonFlags_EnableNav);
+        if (accentPressed) *accentPressed = pressed;
+        swatchHovered = ImGui::IsItemHovered();
+        hovered = hovered || swatchHovered;
+    }
+    const ImVec2 end(at.x+w,at.y+h);
+    const float rounding = appearance::Round(7.f)*scale;
+    if (selected || hovered) {
+        draw->AddRectFilled(at,end,ImGui::GetColorU32(arctic_theme::Translucent(
+            arctic_theme::Accent(),selected?.20f:.10f)),rounding);
+        if (selected)
+            draw->AddRect(at,end,ImGui::GetColorU32(arctic_theme::Translucent(arctic_theme::Accent(),.65f)),rounding);
+    }
+    const ImU32 ink = ImGui::GetColorU32(arctic_theme::Text());
+    const float labelLeft = at.x;
+    draw->PushClipRect({labelLeft,at.y},{labelLeft+mainWidth,at.y+h},true);
+    Text(draw,ImGui::GetFont(),ImGui::GetFontSize(),
+         {labelLeft+9.f*scale,at.y+(h-ImGui::GetFontSize())*.5f},ink,label);
+    draw->PopClipRect();
+    if (accentSwatch) {
+        const ImVec2 center(at.x+w-h*.5f,at.y+h*.5f);
+        draw->AddCircleFilled(center,7.f*scale,ImGui::GetColorU32(arctic_theme::Accent()),32);
+        draw->AddCircle(center,8.5f*scale,ImGui::GetColorU32(swatchHovered?arctic_theme::Text():arctic_theme::Border()),32,scale);
+    }
+    ProfileRowDots(draw,at,w-swatchWidth,scale,ink);
+    ImGui::PopID();
+    return mainPressed || dotsPressed;
+}
+
+
 inline void GlassRect(ImDrawList* draw, ImVec2 min, ImVec2 max, float radius, ImVec4 top, ImVec4 bottom) {
     const int start = draw->VtxBuffer.Size;
     draw->AddRectFilled(min, max, IM_COL32_WHITE, radius);
