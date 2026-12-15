@@ -9,6 +9,7 @@
 #include "arctic_menu.h"
 #include "unload_hook.h"
 #include "source_bridge.h"
+#include "features/esp.h"
 
 // v1.90.4 does not surface this declaration to gcc - declare it manually
 extern LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
@@ -85,6 +86,7 @@ static HRESULT WINAPI hkPresent(IDirect3DDevice9* dev, const RECT* a,
         ImGui_ImplDX9_NewFrame(); ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();
         menu::Frame();
+        esp::Draw();
         ImGui::Render();
         ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
     }

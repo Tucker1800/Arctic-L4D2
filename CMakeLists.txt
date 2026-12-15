@@ -8,6 +8,9 @@ set(TRAINER_SRC
     src/dllmain.cpp src/arctic_exports.cpp
     src/source_bridge.cpp src/game_adapter.cpp
     src/trainer_state.cpp src/arctic_dx9.cpp src/arctic_menu.cpp
+    src/game_mem.cpp src/internal_hooks.cpp
+    src/features/bhop.cpp src/features/knifebot.cpp
+    src/features/aimbot.cpp src/features/esp.cpp
     ${IMGUI_DIR}/imgui.cpp ${IMGUI_DIR}/imgui_draw.cpp
     ${IMGUI_DIR}/imgui_tables.cpp ${IMGUI_DIR}/imgui_widgets.cpp
     ${IMGUI_DIR}/backends/imgui_impl_dx9.cpp

@@ -1,0 +1,12 @@
+==> Configuring win32
+CMake Error at CMakeLists.txt:21 (add_library):
+  Cannot find source file:
+
+    /Users/tom/Documents/GitHub/Arctic-L4D2/third_party/imgui/imgui.cpp
+
+
+CMake Error at CMakeLists.txt:21 (add_library):
+  No SOURCES given to target: L4D2InGame
+
+
+CMake Generate step failed.  Build files cannot be regenerated correctly.

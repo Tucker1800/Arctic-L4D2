@@ -9,6 +9,10 @@
 #include "game_adapter.h"
 #include "trainer_state.h"
 #include "unload_hook.h"
+#include "features/bhop.h"
+#include "features/knifebot.h"
+#include "features/aimbot.h"
+#include "features/esp.h"
 
 namespace menu {
 static bool s_show = false;
@@ -357,8 +361,8 @@ void Frame() {
 
     ImGui::SetCursorPos({0, 74});
     dl->AddRectFilled({wp.x, wp.y + 74}, {wp.x + 52, wp.y + ww.y}, IM_COL32(10, 11, 15, 255));
-    const char* icons[] = { "P", "W", "V", "E" };
-    for (int i = 0; i < 4; ++i) {
+    const char* icons[] = { "P", "W", "V", "E", "A" };
+    for (int i = 0; i < 5; ++i) {
         ImGui::SetCursorPos({10, 96.f + i * 46.f});
         bool on = s_tab == i;
         ImGui::PushStyleColor(ImGuiCol_Button, on ? ImGui::ColorConvertU32ToFloat4(C_PINK)
@@ -379,16 +383,17 @@ void Frame() {
         "Survivor stats, healing and warps.",
         "Director pacing and special spawns.",
         "Camera, FOV and colour.",
-        "Overlay effects." };
+        "Overlay effects.",
+        "Aimbot, bhop, knifebot, ESP." };
     ImGui::SetCursorPos({70, 76});
     SectionHeader(s_tab == 0 ? "Survivor" : s_tab == 1 ? "World" :
-                  s_tab == 2 ? "View" : "Effects", subs[s_tab], ww);
+                  s_tab == 2 ? "View" : s_tab == 3 ? "Effects" : "Internal", subs[s_tab], ww);
 
-    float pw = (ww.x - 70 - 24 - 3 * 10) / 4.f;
-    const char* tabs[] = { "Players", "World", "View", "Effects" };
+    float pw = (ww.x - 70 - 24 - 4 * 10) / 5.f;
+    const char* tabs[] = { "Players", "World", "View", "Effects", "Internal" };
     float x = 70;
     ImGui::SetCursorPos({x, 122});
-    for (int i = 0; i < 4; ++i) TabPill(tabs[i], i, pw, &x);
+    for (int i = 0; i < 5; ++i) TabPill(tabs[i], i, pw, &x);
 
     ImGui::SetCursorPos({70, 172});
     float cardW = (ww.x - 70 - 24 - 14) * .5f;
@@ -458,6 +463,20 @@ void Frame() {
         ImGui::Dummy({0, 4});
         if (match("Watermark") && SwitchRow("wm", "Watermark", &S.watermark, true)) state::Touch();
         if (match("Accent")) ColourRow("accent", "Accent colour", S.accent, true);
+    } else if (s_tab == 4) {
+        CardTitle("Aim");
+        if (match("Aimbot") && SwitchRow("aim", "Aimbot", &aimbot::enabled, true)) state::Touch();
+        if (aimbot::enabled) {
+            if (match("Fov")) SliderRowF("afov", "Aim FOV", &aimbot::fov, 1.f, 60.f, "%.0f", true);
+            if (match("Smooth")) SliderRowF("asmo", "Smoothing", &aimbot::smooth, 1.f, 10.f, "%.1f", true);
+            if (match("Fire")) SwitchRow("aof", "Only on fire", &aimbot::onFire, true);
+        }
+        ImGui::Dummy({0, 6});
+        CardTitle("Melee");
+        if (match("Knife")) SwitchRow("kb", "Auto melee", &knifebot::melee, true);
+        if (match("Shove")) SwitchRow("ks", "Auto shove", &knifebot::shove, true);
+        if (knifebot::melee || knifebot::shove)
+            if (match("Range")) SliderRowF("kr", "Range", &knifebot::range, 20.f, 200.f, "%.0f", true);
     } else {
         CardTitle("Effects");
         if (match("Glow") && SwitchRow("glow", "Soft box glow", &S.memFeatures, true)) state::Touch();
@@ -492,6 +511,21 @@ void Frame() {
         ImGui::TextWrapped("Master gate must stay on for anything above. "
                            "Features run on the listening host only.");
         ImGui::PopStyleColor();
+    } else if (s_tab == 4) {
+        CardTitle("Movement");
+        if (match("Bhop") && SwitchRow("bh", "Bunnyhop", &bhop::enabled, true)) state::Touch();
+        if (bhop::enabled) {
+            const char* m[] { "Normal", "Safe" };
+            ImGui::Combo("##bm", &bhop::mode, m, 2);
+        }
+        if (match("Fall") && SwitchRow("nf", "No fall damage", &bhop::noFall, true)) state::Touch();
+        ImGui::Dummy({0, 6});
+        CardTitle("Overlay");
+        if (match("ESP") && SwitchRow("esp", "Player ESP", &esp::enabled, true)) state::Touch();
+        if (esp::enabled) {
+            if (match("Boxes")) SwitchRow("eb", "Boxes", &esp::boxes, true);
+            if (match("Names")) SwitchRow("en", "Health text", &esp::names, true);
+        }
     } else {
         CardTitle("Build");
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(C_MUTED));

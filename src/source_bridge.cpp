@@ -30,6 +30,7 @@ bool Acquire() {
     return g_engine != nullptr;
 }
 bool IsReady() { return g_engine != nullptr; }
+void* EnginePtr() { return g_engine; }
 
 // gcc has no __try/__except; null-check every slot instead.
 bool Connected() {

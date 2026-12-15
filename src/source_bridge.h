@@ -6,4 +6,5 @@ namespace bridge {
     void Send(const char* cmd);              // ClientCmd_Unrestricted, SEH-guarded
     void SendFmt(const char* fmt, ...);
     long long NowMs();
+    void* EnginePtr();
 }
