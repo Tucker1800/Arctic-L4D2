@@ -49,6 +49,8 @@ struct Preview {
     char name[48] = {};
     char filter[96] = {};
     char search[96] = {};
+    char libraryQuery[128] = {};
+    int libraryCategory = 0;
     int activeProfile = -1;
     std::string status, lastAction;
     std::array<arctic_panels::Pair, 4> panels;
@@ -466,6 +468,155 @@ void SearchResults(Preview& ui, bool openFirst)
         ImGui::TextDisabled("No matching controls");
 }
 
+// Layout adapted from the Arctic-CS2 Feature Library.
+void FeatureLibrary(Preview& ui, float width, float height)
+{
+    enum Category { All, GameplayControls, DirectorControls, Camera, PlayerVisuals, Watermark, Settings };
+    constexpr const char* categories[] = {
+        "All", "Gameplay", "Director / Spawns", "Camera & view", "Player visuals", "Watermark", "Settings"
+    };
+    struct Entry { Category category; const char* name; const char* description; };
+    constexpr Entry entries[] = {
+        {GameplayControls, "Enable Cheats (Master Gate)", "Unlocks the sample gameplay and spawn controls in the preview."},
+        {GameplayControls, "God mode", "Toggles the sample invulnerability setting."},
+        {GameplayControls, "Noclip", "Toggles the sample free-movement setting."},
+        {GameplayControls, "Infinite ammo", "Toggles the sample ammunition setting."},
+        {GameplayControls, "Game speed", "Adjusts the sample speed multiplier from 0.50x to 2.00x."},
+        {DirectorControls, "Spawn Tank", "Records a sample Tank button press in the Director card."},
+        {DirectorControls, "Spawn Witch", "Records a sample Witch button press in the Director card."},
+        {DirectorControls, "Force Panic Horde", "Records a sample horde button press in the Director card."},
+        {DirectorControls, "Give Medkit", "Records a sample medkit button press in the Director card."},
+        {DirectorControls, "Give Pills", "Records a sample pills button press in the Director card."},
+        {DirectorControls, "Difficulty", "Selects the sample scenario difficulty."},
+        {Camera, "Camera mode", "Choose first-person, shoulder, or chase in the camera dropdown."},
+        {Camera, "Third-person shoulder cam", "Toggles the sample shoulder-camera setting."},
+        {Camera, "Field of view", "Adjusts the dummy camera field of view from 60 to 120 degrees."},
+        {PlayerVisuals, "Enable ESP", "Shows the sample overlay and updates the footer status."},
+        {PlayerVisuals, "Overlay style", "Selects Off, Flat, or Glow for the sample overlay."},
+        {PlayerVisuals, "2D boxes", "Draws a border around the survivor sample."},
+        {PlayerVisuals, "Show names", "Displays the survivor sample label."},
+        {PlayerVisuals, "Health bars", "Displays the survivor sample health bar."},
+        {PlayerVisuals, "Max distance", "Changes the sample distance setting in metres."},
+        {PlayerVisuals, "Overlay opacity", "Changes the opacity of the sample overlay."},
+        {Watermark, "Show watermark", "Displays Arctic Internal in the upper-left of the preview window."},
+        {Watermark, "FPS on watermark", "Adds the preview frame rate to the watermark."},
+        {Settings, "Colour & surface", "Change the accent, background pattern, transparency, corners, and feature size."},
+        {Settings, "Configurations", "Save and load session profiles, choose a default, or transfer settings via the clipboard."},
+        {Settings, "Menu animations", "Toggles motion on the navigation and profile controls."},
+    };
+    const float unit = arctic_controls::layoutScale;
+    const float row = arctic_controls::Grid(ui::ROW_H);
+    const float gap = 12.f * unit;
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, appearance::Round(8.f)*unit);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, appearance::Round(7.f)*unit);
+    ImGui::PushStyleVar(ImGuiStyleVar_SelectableRounding, appearance::Round(7.f)*unit);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.f * unit, 4.f * unit));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, arctic_theme::Translucent(arctic_theme::Panel(),appearance::options.opacity));
+    ImGui::PushStyleColor(ImGuiCol_Border, arctic_theme::Border());
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, arctic_theme::Button());
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.f);
+    ImGui::PushStyleColor(ImGuiCol_Header, arctic_theme::Translucent(arctic_theme::Accent(),.22f));
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, arctic_theme::Translucent(arctic_theme::Accent(),.13f));
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, arctic_theme::Translucent(arctic_theme::Accent(),.32f));
+    if (ImGui::BeginChild("##featureLibraryPage",{width,height},ImGuiChildFlags_None,
+                          ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse)) {
+        ImGui::PushID("featureLibrary");
+        const float contentWidth = ImGui::GetContentRegionAvail().x;
+        ImGui::PushFont(ImGui::GetFont(), arctic_controls::LabelSize * arctic_controls::scale);
+        // Match the header search field: rounded frame, leading magnifier and text inset.
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, appearance::Round(8.f)*unit);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {40.f*unit,14.f*unit});
+        ImGui::SetNextItemWidth(-1);
+        bool resetScroll = ImGui::InputTextWithHint("##librarySearch", "Search all features...",
+                                                    ui.libraryQuery, sizeof ui.libraryQuery);
+        const ImVec2 searchMin = ImGui::GetItemRectMin();
+        const ImVec2 searchMax = ImGui::GetItemRectMax();
+        const ImVec2 glass(searchMin.x+20.f*unit,(searchMin.y+searchMax.y)*.5f-2.f*unit);
+        auto* searchDraw = ImGui::GetWindowDrawList();
+        const ImU32 searchInk = ImGui::GetColorU32(arctic_theme::Muted());
+        searchDraw->AddCircle(glass,6.f*unit,searchInk,32,1.6f*unit);
+        searchDraw->AddLine({glass.x+4.5f*unit,glass.y+4.5f*unit},
+                            {glass.x+9.f*unit,glass.y+9.f*unit},searchInk,1.6f*unit);
+        ImGui::PopStyleVar(2);
+        const auto libraryFontSize = arctic_controls::LabelSize * arctic_controls::scale;
+        const float bodyHeight = std::max(1.f, ImGui::GetContentRegionAvail().y);
+        const float navWidth = std::max(1.f, std::min(165.f * unit, contentWidth * .32f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12.f * unit, 12.f * unit});
+        if (ImGui::BeginChild("##libraryNavigation", {navWidth, bodyHeight}, ImGuiChildFlags_Borders)) {
+            const float labelInset = 8.f*unit;
+            const float categoryHeight = row;
+            ImGui::Indent(labelInset);
+            ImGui::TextDisabled("CATEGORIES");
+            ImGui::Unindent(labelInset);
+            ImGui::Spacing();
+            for (int i = 0; i < IM_ARRAYSIZE(categories); ++i) {
+                ImGui::PushID(i);
+                const ImVec2 at = ImGui::GetCursorScreenPos();
+                const float categoryWidth = std::max(1.f,ImGui::GetContentRegionAvail().x);
+                if (ImGui::Selectable("##category", ui.libraryCategory == i, 0, {categoryWidth, categoryHeight}))
+                {
+                    resetScroll |= ui.libraryCategory != i;
+                    ui.libraryCategory = i;
+                }
+                auto* categoryDraw = ImGui::GetWindowDrawList();
+                const ImVec2 textSize = ImGui::CalcTextSize(categories[i]);
+                categoryDraw->PushClipRect(at,{at.x+categoryWidth,at.y+categoryHeight},true);
+                arctic_ui::Text(categoryDraw,ImGui::GetFont(),ImGui::GetFontSize(),
+                    {at.x+labelInset,at.y+(categoryHeight-textSize.y)*.5f},
+                    ImGui::GetColorU32(arctic_theme::Text()),categories[i]);
+                categoryDraw->PopClipRect();
+                ImGui::PopID();
+            }
+        }
+        ImGui::EndChild();
+        ImGui::SameLine(0.f, gap);
+        if (resetScroll)
+            ImGui::SetNextWindowScroll({-1.f, 0.f});
+        if (ImGui::BeginChild("##libraryEntries", {0.f, bodyHeight}, ImGuiChildFlags_Borders)) {
+            ImGui::PushFont(ImGui::GetFont(), appearance::Font(19.f) * unit);
+            ImGui::TextUnformatted(ui.libraryCategory == 0 ? "All features" : categories[ui.libraryCategory]);
+            ImGui::PopFont();
+            ImGui::TextDisabled("Feature reference");
+            ImGui::Separator();
+            const char* previous = nullptr;
+            int count = 0;
+            for (const auto& entry : entries) {
+                if (ui.libraryCategory != 0 && ui.libraryCategory != entry.category)
+                    continue;
+                const char* section = categories[entry.category];
+                if (!Matches(section, ui.libraryQuery) && !Matches(entry.name, ui.libraryQuery) &&
+                    !Matches(entry.description, ui.libraryQuery))
+                    continue;
+                if (previous != section)
+                {
+                    ImGui::Spacing();
+                    ImGui::TextColored(arctic_theme::Accent(), "%s", section);
+                    previous = section;
+                }
+                ImGui::PushFont(ImGui::GetFont(), libraryFontSize);
+                ImGui::TextUnformatted(entry.name);
+                ImGui::PopFont();
+                ImGui::PushStyleColor(ImGuiCol_Text, arctic_theme::Muted());
+                ImGui::TextWrapped("%s", entry.description);
+                ImGui::PopStyleColor();
+                ImGui::Spacing();
+                ImGui::Separator();
+                ++count;
+            }
+            if (!count) ImGui::TextDisabled("No matching features.");
+            ImGui::Spacing();
+
+        }
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
+        ImGui::PopFont();
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleColor(6);
+    ImGui::PopStyleVar(5);
+}
+
 void Configurations(Preview& ui)
 {
     const float scale = arctic_controls::scale;
@@ -719,10 +870,12 @@ void HideMenuButton(Preview& ui, const arctic_shell::Canvas& shell)
 }
 }
 
-void DrawMenu(bool startInSettings, bool startInConfig)
+void DrawMenu(bool startInSettings, bool startInConfig, bool startInLibrary)
 {
     using namespace arctic_shell::metrics;
     static Preview ui;
+    if (ImGui::GetFrameCount() == 1)
+        ui.libraryVisible = startInLibrary;
     if (ImGui::GetFrameCount() == 1 && (startInSettings || startInConfig))
     {
         ui.page = 3;
@@ -851,9 +1004,9 @@ void DrawMenu(bool startInSettings, bool startInConfig)
         constexpr const char* subtitles[] = {"Survival, movement and camera controls.",
             "Director controls, sample spawns and difficulty.", "Player overlay and watermark settings.",
             "Appearance and configurations."};
-        const char* title = searching ? "Search results" : ui.libraryVisible ? "Feature Library" : ui.page == 3 ? "PROFILE" : pages[ui.page];
+        const char* title = searching ? "Search results" : ui.libraryVisible ? "FEATURE LIBRARY" : ui.page == 3 ? "PROFILE" : pages[ui.page];
         const char* subtitle = searching ? "Find settings across every tab." :
-                               ui.libraryVisible ? "Browse controls across every tab." : subtitles[ui.page];
+                               ui.libraryVisible ? "Browse the existing feature reference." : subtitles[ui.page];
         arctic_controls::PageTitle(draw, regular, shell.P(98.f, 75.78125f), title, subtitle,
                                    shell.AccentTone(), arctic_shell::Text);
 
@@ -864,7 +1017,13 @@ void DrawMenu(bool startInSettings, bool startInConfig)
                 ui.filter[0] = '\0';
         }
 
-        if (ui.page == 3 && !searching && !ui.libraryVisible)
+        if (ui.libraryVisible && !searching)
+        {
+            constexpr float contentTop = 136.f;
+            ImGui::SetCursorScreenPos(shell.P(98.f, contentTop));
+            FeatureLibrary(ui, 1084.f * unit, (FooterY - contentTop - 24.f) * scale);
+        }
+        else if (ui.page == 3 && !searching)
             ProfilePage(ui, shell);
         else
         {
@@ -872,8 +1031,8 @@ void DrawMenu(bool startInSettings, bool startInConfig)
             ImGui::SetCursorScreenPos(shell.P(98.f, contentTop));
             ImGui::BeginChild("Page", {1084.f * unit, (FooterY - contentTop - 24.f) * scale},
                               ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
-            if (searching || ui.libraryVisible)
-                SearchResults(ui, submitted && searching);
+            if (searching)
+                SearchResults(ui, submitted);
             else
             {
                 PageGrid grid{ui.panels[ui.page]};

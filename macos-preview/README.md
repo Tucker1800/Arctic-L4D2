@@ -34,3 +34,5 @@ The header search finds controls across pages. Select a result to open its page.
 **Select config** in the footer opens above the button, like the CS2 menu. Choose a profile to load it without leaving the current page, or use the popup to save or reset the current preview settings.
 
 The avatar opens the Icarus-style profile popup. Choose Appearance or Config to open the hidden Profile page. The footer selector remains a separate quick-config popup.
+
+Open **Feature Library** from the dock, or pass `--library` to open it directly. Its search and category list filter the read-only reference for the L4D2 mock controls.

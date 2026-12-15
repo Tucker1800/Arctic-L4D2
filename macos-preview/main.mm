@@ -12,7 +12,7 @@
 #include <cstring>
 
 @interface ArcticPreview : NSObject <NSApplicationDelegate, MTKViewDelegate>
-- (instancetype)initWithSmokeTest:(BOOL)smokeTest settings:(BOOL)settings config:(BOOL)config;
+- (instancetype)initWithSmokeTest:(BOOL)smokeTest settings:(BOOL)settings config:(BOOL)config library:(BOOL)library;
 @end
 
 @implementation ArcticPreview {
@@ -22,12 +22,13 @@
     BOOL _smokeTest;
     BOOL _startInSettings;
     BOOL _startInConfig;
+    BOOL _startInLibrary;
     BOOL _platformReady;
     BOOL _rendererReady;
     int _frames;
 }
 
-- (instancetype)initWithSmokeTest:(BOOL)smokeTest settings:(BOOL)settings config:(BOOL)config
+- (instancetype)initWithSmokeTest:(BOOL)smokeTest settings:(BOOL)settings config:(BOOL)config library:(BOOL)library
 {
     self = [super init];
     if (self)
@@ -35,6 +36,7 @@
         _smokeTest = smokeTest;
         _startInSettings = settings;
         _startInConfig = config;
+        _startInLibrary = library;
     }
     return self;
 }
@@ -147,7 +149,7 @@
         ImGui_ImplMetal_NewFrame(pass);
         ImGui_ImplOSX_NewFrame(view);
         ImGui::NewFrame();
-        preview::DrawMenu(_startInSettings, _startInConfig);
+        preview::DrawMenu(_startInSettings, _startInConfig, _startInLibrary);
         ImGui::Render();
 
         ImDrawData* draw = ImGui::GetDrawData();
@@ -183,6 +185,7 @@ int main(int argc, char** argv)
         BOOL smokeTest = NO;
         BOOL startInSettings = NO;
         BOOL startInConfig = NO;
+        BOOL startInLibrary = NO;
         for (int i = 1; i < argc; ++i)
         {
             if (std::strcmp(argv[i], "--smoke-test") == 0)
@@ -191,9 +194,11 @@ int main(int argc, char** argv)
                 startInSettings = YES;
             else if (std::strcmp(argv[i], "--config") == 0)
                 startInConfig = YES;
+            else if (std::strcmp(argv[i], "--library") == 0)
+                startInLibrary = YES;
             else
             {
-                std::fputs("Usage: arctic-l4d-preview [--smoke-test] [--settings|--config]\n", stderr);
+                std::fputs("Usage: arctic-l4d-preview [--smoke-test] [--settings|--config|--library]\n", stderr);
                 return EXIT_FAILURE;
             }
         }
@@ -208,7 +213,7 @@ int main(int argc, char** argv)
         appItem.submenu = appMenu;
         NSApp.mainMenu = menuBar;
 
-        ArcticPreview* delegate = [[ArcticPreview alloc] initWithSmokeTest:smokeTest settings:startInSettings config:startInConfig];
+        ArcticPreview* delegate = [[ArcticPreview alloc] initWithSmokeTest:smokeTest settings:startInSettings config:startInConfig library:startInLibrary];
         NSApp.delegate = delegate;
         [NSApp run];
         return EXIT_SUCCESS;
