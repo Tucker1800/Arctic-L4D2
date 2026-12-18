@@ -1,0 +1,5 @@
+# Local generated CMake output and OS metadata
+/build/
+/build-win32/
+.DS_Store
+Thumbs.db
